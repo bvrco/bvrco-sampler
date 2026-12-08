@@ -152,11 +152,6 @@ private:
         post(id, [msg](Engine& e) { e.setStatus(Status::Error, 0.f, msg); });
     }
 
-    static juce::String quoteArg(const juce::String& s)
-    {
-        return s.containsAnyOf(" \t") ? "\"" + s + "\"" : s;
-    }
-
     void downloadJob(Worker& w, int id, const juce::String& link, int q)
     {
         const auto bin = appDir().getChildFile("bin");
@@ -175,19 +170,20 @@ private:
         static const char* codecs[] = { "pcm_s16le", "pcm_s24le", "pcm_s24le" };
 
         juce::StringArray args;
-        args.add(quoteArg(ytdlp.getFullPathName()));
+        // NOTE: juce::ChildProcess quotes/escapes arguments itself on Windows, so pass them raw.
+        args.add(ytdlp.getFullPathName());
         args.addArray({ "--no-playlist", "--newline", "--no-warnings", "--restrict-filenames",
                         "-x", "--audio-format", "wav" });
         args.add("--ffmpeg-location");
-        args.add(quoteArg(bin.getFullPathName()));
+        args.add(bin.getFullPathName());
         args.add("--postprocessor-args");
-        args.add("\"ExtractAudio:-ar " + juce::String(rates[q]) + " -c:a " + codecs[q] + "\"");
+        args.add("ExtractAudio:-ar " + juce::String(rates[q]) + " -c:a " + codecs[q]);
         args.add("--progress-template");
-        args.add("\"download:[PROG] %(progress._percent_str)s\"");
+        args.add("download:[PROG] %(progress._percent_str)s");
         args.add("-o");
-        args.add(quoteArg(jobDir.getChildFile("%(title).100s.%(ext)s").getFullPathName()));
+        args.add(jobDir.getChildFile("%(title).100s.%(ext)s").getFullPathName());
         args.add("--");
-        args.add(quoteArg(link));
+        args.add(link);
 
         if (! w.proc.start(args, juce::ChildProcess::wantStdOut | juce::ChildProcess::wantStdErr))
         {
@@ -196,7 +192,7 @@ private:
         }
 
         char buf[4096];
-        juce::String pending, lastError;
+        juce::String pending, lastError, lastOutput;
         for (;;)
         {
             const int n = w.proc.readProcessOutput(buf, (int) sizeof(buf));
@@ -227,6 +223,10 @@ private:
                 {
                     lastError = line;
                 }
+                else
+                {
+                    lastOutput = line;   // e.g. argument errors that do not start with "ERROR"
+                }
             }
             if (w.threadShouldExit()) return;
         }
@@ -236,8 +236,9 @@ private:
 
         if (w.proc.getExitCode() != 0)
         {
-            fail(id, lastError.isNotEmpty() ? lastError.substring(0, 160)
-                                            : "Download failed (code " + juce::String((int) w.proc.getExitCode()) + ")");
+            const auto detail = lastError.isNotEmpty() ? lastError : lastOutput;
+            fail(id, "Download failed (code " + juce::String((int) w.proc.getExitCode()) + ")"
+                         + (detail.isNotEmpty() ? ": " + detail.substring(0, 140) : juce::String()));
             return;
         }
 
