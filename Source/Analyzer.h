@@ -1,6 +1,7 @@
 #pragma once
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_dsp/juce_dsp.h>
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstring>
@@ -41,7 +42,7 @@ struct Analyzer
 
         const double sr = rd->sampleRate;
         const auto total = rd->lengthInSamples;
-        const auto n = juce::jmin<juce::int64>(total, (juce::int64)(sr * 360.0)); // analyse up to 6 min
+        const auto n = std::min<juce::int64>(total, (juce::int64)(sr * 360.0)); // analyse up to 6 min
         if (n < (juce::int64)(sr * 2.0)) { r.error = "Audio too short to analyse"; return r; }
 
         std::vector<float> mono((size_t) n, 0.f);
@@ -51,7 +52,7 @@ struct Analyzer
         for (juce::int64 pos = 0; pos < n;)
         {
             if (stop()) return r;
-            const int num = (int) juce::jmin<juce::int64>(65536, n - pos);
+            const int num = (int) std::min<juce::int64>(65536, n - pos);
             rd->read(&buf, 0, num, pos, true, numCh > 1);
             for (int ch = 0; ch < numCh; ++ch)
             {

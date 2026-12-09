@@ -11,13 +11,13 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Configure
-        run: cmake -B build -G "Visual Studio 17 2022" -A x64
+        run: cmake -B build -A x64
 
       - name: Build
-        run: cmake --build build --config Release --target AudioLinkSampler_VST3 --parallel
+        run: cmake --build build --config Release --target BvrcoSampler_VST3 --parallel
 
       - name: Upload plugin
         uses: actions/upload-artifact@v4
         with:
-          name: AudioLinkSampler-VST3
-          path: build/AudioLinkSampler_artefacts/Release/VST3/
+          name: bvrco-sampler-VST3
+          path: build/BvrcoSampler_artefacts/Release/VST3/
